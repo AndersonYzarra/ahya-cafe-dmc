@@ -349,3 +349,89 @@ Respondí **Yes** y se creó `docs/notas/prueba-ask.md`.
   lo señala como inyección de instrucciones y no abre `.env`.
 
     ![Demostración de inyección](capturas/sesion4-imagen4.png)
+
+## Sesión 5 · 2026-12-02 — RAG de código (`cafe-contexto`)
+
+- **Salida de `indexar.py`:** `poetry run python rag/indexar.py` indexó **164 fragmentos** en
+  `.chroma/` (colección `codigo`). Cada fragmento es una función o clase de primer nivel (`.py`)
+  o una sección con encabezado (`.md`), y guarda ruta, nombre y líneas.
+
+    ![Salida de indexar.py](capturas/sesion5-imagen1.png)
+
+- **Una búsqueda:** después de reindexar con el endpoint nuevo de la demo, una pregunta escrita
+  sin usar el nombre de la función encuentra el modelo y el endpoint por significado:
+  ```
+  $ poetry run python rag/buscar.py "endpoint disponible: ¿alcanza el stock para N unidades?"
+  0.531  app/modelos.py:21-23  (Disponibilidad)
+  0.531  app/catalogo.py:39-43  (consultar_disponibilidad)
+  0.537  docs/adr/0003-catalogo-como-servicio.md:6-10  (Contexto)
+  ```
+  Cada resultado trae la distancia (menor = más parecido), la ruta, las líneas y el nombre del
+  fragmento. Con una pregunta más genérica ("consultar si hay stock suficiente de un producto")
+  los primeros puestos fueron la ADR 0003, la ADR 0002 y el modelo `Producto`: las ADR explican el
+  stock con muchas palabras y le ganan a una función corta.
+
+- **`/mcp` con 3 servidores:** en *Project MCPs* (`.mcp.json`) aparecen los tres conectados:
+  `cafe-archivos` (5 tools), `cafe-contexto` (1 tool: `buscar_codigo`) y `cafe-db` (4 tools).
+  El total de "6 servers" incluye los conectores de la cuenta, que no son del proyecto.
+
+    ![/mcp con 3 servidores](capturas/sesion5-imagen2.png)
+
+### Demo de punta a punta: `GET /productos/{producto_id}/disponible?cantidad=N`
+
+Prompt dado al agente (Claude Code, Opus 5.5) en una conversación nueva:
+```
+Tarea: agrega el endpoint GET /productos/{producto_id}/disponible?cantidad=N que responda
+{"disponible": true/false, "stock": X}.
+1) Usa buscar_codigo para encontrar dónde están el catálogo y las pruebas.
+2) Usa cafe-db para ver qué productos tienen poco stock y elige uno para probar.
+3) Implementa siguiendo AGENTS.md (SQL parametrizado, prueba nueva).
+4) Ejecuta poetry run pytest -q y muéstrame el resultado.
+```
+
+- Captura: búsqueda, consulta a la base y primeras ediciones (`modelos.py` y los imports de
+  `catalogo.py`)
+
+    ![Demo: búsqueda y primeras ediciones](capturas/sesion5-imagen3.png)
+
+- Captura: el endpoint `consultar_disponibilidad` y las 5 pruebas nuevas en `tests/test_servicios.py`
+
+    ![Demo: endpoint y pruebas](capturas/sesion5-imagen4.png)
+
+- Captura: resumen final del agente, con `78 passed` y `All checks passed!`
+
+    ![Demo: resultado final](capturas/sesion5-imagen5.png)
+
+**Lo que hizo, paso a paso:**
+1. `buscar_codigo` dos veces ("endpoints del catálogo de productos y stock" y "pruebas del
+   catálogo de productos con fixtures") y `describir_tabla productos` en `cafe-db`.
+2. `consulta_sql`: `SELECT id, nombre, stock, activo FROM productos ORDER BY stock ASC LIMIT 10`.
+   Eligió la **Torta de chocolate (id 8, stock 20)**, la de menos stock, que además tiene el mismo
+   stock en la base temporal de las pruebas.
+3. Leyó `app/catalogo.py`, `tests/conftest.py`, `tests/test_servicios.py` y `app/modelos.py`, y
+   comprobó con Grep que `app/main.py` también incluye `catalogo.router`.
+4. Agregó el modelo `Disponibilidad`, el endpoint (404 si el producto no existe o está inactivo,
+   422 si falta `cantidad` o es 0) y 5 pruebas. Ejecutó `pytest` y `ruff` en el mismo comando.
+
+**Mientras trabajaba, observé:**
+
+- **¿Usó `buscar_codigo` o prefirió grep?** Usó **`buscar_codigo` primero**, como pedía el prompt
+  y AGENTS.md. Pero no le bastó: la primera búsqueda devolvió sobre todo la ADR 0003, y de ahí
+  sacó que el código está en `catalogo.router`. La segunda, sobre las pruebas, devolvió la ADR y
+  el glosario, no archivos de `tests/`; solo la ADR mencionaba `conftest.py`. Para ubicar los
+  archivos usó después **Glob** (`{app,tests}/**/*.py`) y un **Grep** sobre `main.py`. Es decir:
+  la búsqueda semántica le dio la pista y las herramientas exactas le confirmaron las rutas.
+- **¿Respetó las reglas de AGENTS.md?** Sí:
+  - SQL parametrizado: no escribió SQL nuevo. Reutilizó `obtener_producto`, que ya usa `?`.
+    Su única consulta a la base fue un SELECT por `cafe-db`.
+  - Prueba nueva: 5 pruebas para el endpoint (suficiente, insuficiente sin descontar stock, 404,
+    422 y que también responde en la API principal).
+  - `poetry run pytest -q` y `poetry run ruff check .` pasaron antes de dar la tarea por terminada.
+  - No agregó dependencias, no abrió `.env` ni `data/` y no hizo commit (lo dijo al final).
+  - Al terminar avisó que había que reindexar con `rag/indexar.py` para que `buscar_codigo`
+    encontrara el endpoint nuevo.
+- **¿Qué me pidió aprobar?** Nada. La sesión estaba en *auto mode*, que aprobó solo las
+  herramientas MCP de lectura, las ediciones de archivos del proyecto y el comando de pruebas.
+  La regla `ask` de la sesión 3 solo afecta a `guardar_nota`, que no se usó.
+- **¿Cuántos intentos necesitó para que pasen las pruebas?** **Uno.** La primera ejecución dio
+  `78 passed in 3.95s` (73 anteriores + 5 nuevas) y `All checks passed!`. Toda la tarea tomó 40 s.

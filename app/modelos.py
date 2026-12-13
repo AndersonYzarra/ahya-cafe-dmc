@@ -18,6 +18,11 @@ class MovimientoStock(BaseModel):
     cantidad: int = Field(gt=0)
 
 
+class Disponibilidad(BaseModel):
+    disponible: bool
+    stock: int
+
+
 class Cliente(BaseModel):
     id: int
     nombre: str

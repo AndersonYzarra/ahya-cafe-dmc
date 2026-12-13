@@ -52,6 +52,35 @@ def test_reponer_producto_inexistente(catalogo):
     assert catalogo.post("/productos/999/reponer", json={"cantidad": 1}).status_code == 404
 
 
+def test_disponible_con_stock_suficiente(catalogo):
+    # Torta de chocolate (id 8) es el producto con menos stock: 20
+    r = catalogo.get("/productos/8/disponible", params={"cantidad": 20})
+    assert r.status_code == 200
+    assert r.json() == {"disponible": True, "stock": 20}
+
+
+def test_disponible_con_stock_insuficiente(catalogo):
+    r = catalogo.get("/productos/8/disponible", params={"cantidad": 21})
+    assert r.status_code == 200
+    assert r.json() == {"disponible": False, "stock": 20}
+    assert _stock(catalogo, 8) == 20  # consultar no descuenta
+
+
+def test_disponible_producto_inexistente(catalogo):
+    assert catalogo.get("/productos/999/disponible", params={"cantidad": 1}).status_code == 404
+
+
+def test_disponible_cantidad_invalida_o_faltante(catalogo):
+    assert catalogo.get("/productos/8/disponible", params={"cantidad": 0}).status_code == 422
+    assert catalogo.get("/productos/8/disponible").status_code == 422
+
+
+def test_disponible_tambien_en_api_principal(cliente):
+    r = cliente.get("/productos/8/disponible", params={"cantidad": 5})
+    assert r.status_code == 200
+    assert r.json() == {"disponible": True, "stock": 20}
+
+
 # --- Pedidos usa el catálogo por HTTP -----------------------------------------
 
 def test_pedido_consulta_y_descuenta_por_http(cliente, catalogo):

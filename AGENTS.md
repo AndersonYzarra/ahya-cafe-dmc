@@ -45,3 +45,6 @@ Gestionado con Poetry en modo no-paquete (`package-mode = false`), Python >=3.11
 - Probar sin agente: `poetry run python scripts/probar_mcp.py mcp_servers/fs_server.py`
 - Regenerar configuración: `poetry run python scripts/configurar_mcp.py`
 - cafe-db: consultas SELECT (máx. 50 filas), esquema en esquema://cafe, crear_pedido vía API (requiere uvicorn). Todo queda en logs/auditoria.jsonl.
+- cafe-contexto: buscar_codigo(consulta) busca por significado en código y docs.
+  Úsalo ANTES de modificar algo que no sabes dónde está.
+- Reindexar tras cambios: `poetry run python rag/indexar.py`

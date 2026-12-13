@@ -2,10 +2,10 @@
 
 Es el dueño del stock: pedidos lo descuenta y repone por HTTP (ADR 0003).
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.db import Conexion
-from app.modelos import MovimientoStock, Producto
+from app.modelos import Disponibilidad, MovimientoStock, Producto
 
 router = APIRouter(prefix="/productos", tags=["catálogo"])
 
@@ -34,6 +34,13 @@ def obtener_producto(producto_id: int, con: Conexion):
     if fila is None:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return dict(fila)
+
+
+@router.get("/{producto_id}/disponible", response_model=Disponibilidad)
+def consultar_disponibilidad(producto_id: int, con: Conexion, cantidad: int = Query(gt=0)):
+    """Indica si hay stock para `cantidad` unidades. Solo consulta: no reserva ni descuenta."""
+    producto = obtener_producto(producto_id, con)  # 404 si no existe o está inactivo
+    return {"disponible": producto["stock"] >= cantidad, "stock": producto["stock"]}
 
 
 @router.post("/{producto_id}/descontar", response_model=Producto)
