@@ -104,3 +104,29 @@ cada conexión la usa una sola petición. Prueba: `test_conexion_usable_desde_ot
 - `GET /pedidos/{id}`: ya tiene pruebas, incluido el 404 (`tests/test_api.py`).
 
 Las referencias a líneas de código de los riesgos corresponden al código antes de estos cambios.
+
+### Evidencias · 2026-11-18
+
+- **Base creada:** `crear_db.py --reset` recrea la base y carga 3 categorías, 8 productos,
+  3 clientes, 4 pedidos y 6 líneas de detalle.
+
+    ![Salida de crear_db.py](capturas/sesion2-imagen5.png)
+
+- **Pedido creado (201) en `/docs`:** 15 tortas (id 8) para un cliente existente.
+
+    ![201 Created](capturas/sesion2-imagen1.png)
+
+- **Pedido rechazado (409) en `/docs`:** 10 tortas cuando solo quedaban 5 en stock.
+
+    ![409 Conflict](capturas/sesion2-imagen3.png)
+
+- **Pruebas:** 40 passed. La consigna esperaba 7; son más porque en esta sesión se agregaron
+  pruebas de clientes, estados del pedido, catálogo como servicio y esquema.
+
+    ![40 passed](capturas/sesion2-imagen6.png)
+
+- **Pantalla Streamlit:** lista de productos con su stock, el formulario "Nuevo pedido" y
+  "Mis pedidos" del cliente 3, que muestra su pedido de prueba (id 3, pendiente, total 11).
+  Todo llega por HTTP desde la API; la pantalla no abre la base.
+
+    ![Pantalla Streamlit](capturas/sesion2-imagen7.png)
