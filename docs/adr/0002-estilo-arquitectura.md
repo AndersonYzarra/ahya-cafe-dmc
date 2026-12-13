@@ -1,7 +1,7 @@
 # ADR 0002 — Estilo de arquitectura: monolito modular
 
-- **Estado:** Propuesto
-- **Fecha:** 2026-12-13
+- **Estado:** Propuesto. Modificado por el [ADR 0003](0003-catalogo-como-servicio.md) (catálogo como servicio, experimento).
+- **Fecha:** 2026-11-16
 
 ## Contexto
 CaféDMC tiene dos contextos de negocio: **catálogo** (productos, precios, stock) y

@@ -34,3 +34,20 @@ with st.form("pedido"):
             st.success(f"Pedido #{r.json()['id']} creado. Total: S/ {r.json()['total']:.2f}")
         else:
             st.error(f"Error {r.status_code}: {r.json().get('detail')}")
+
+st.subheader("Mis pedidos")
+mi_cliente = st.number_input("ID de cliente", min_value=1, value=1, key="mis_pedidos_cliente")
+if st.button("Ver mis pedidos"):
+    try:
+        r = httpx.get(f"{API}/clientes/{int(mi_cliente)}/pedidos", timeout=5)
+    except httpx.HTTPError:
+        st.error(f"No se pudo conectar con la API en {API}.")
+    else:
+        if r.status_code == 200:
+            mis_pedidos = r.json()
+            if mis_pedidos:
+                st.dataframe(mis_pedidos, width="stretch", hide_index=True)
+            else:
+                st.info("Este cliente todavía no tiene pedidos.")
+        else:
+            st.error(f"Error {r.status_code}: {r.json().get('detail')}")

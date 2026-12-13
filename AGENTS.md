@@ -9,15 +9,16 @@ Gestionado con Poetry en modo no-paquete (`package-mode = false`), Python >=3.11
 - Pruebas: `poetry run pytest -q`
 - Estilo: `poetry run ruff check .`
 - Hooks: `poetry run pre-commit install` (una vez); todo el repo: `poetry run pre-commit run --all-files`
-
-Aún no hay comandos para levantar la API ni Streamlit; no los inventes.
-Agrégalos aquí cuando existan.
+- Base con datos de prueba: `poetry run python scripts/crear_db.py` (repetirlo actualiza el esquema; `--reset` la recrea)
+- API (:8000): `poetry run uvicorn app.main:app --reload`; catálogo (:8001): `poetry run uvicorn app.servicio_catalogo:app --port 8001`
+- Pantalla (con los dos servicios corriendo): `poetry run streamlit run ui/streamlit_app.py`
 
 ## 3. Arquitectura
-- `app/`       — código de la aplicación (API FastAPI, lógica, pantalla Streamlit).
-- `tests/`     — pruebas con pytest; reflejan la estructura de `app/`.
+- `app/`       — `main.py` (:8000) y `servicio_catalogo.py` (:8001); routers por contexto, `modelos.py`, `db.py`.
+- `ui/`        — pantalla Streamlit (`streamlit_app.py`); solo consume la API por HTTP.
+- `tests/`     — pruebas con pytest; fixtures en `conftest.py` (base temporal, catálogo en memoria).
 - `scripts/`   — utilidades de mantenimiento y carga de datos.
-- `db/`        — esquema y migraciones SQL de SQLite (por crear).
+- `db/`        — esquema SQL de SQLite (`schema.sql`); `scripts/crear_db.py` lo aplica.
 - `docs/adr/`  — registros de decisiones de arquitectura (ADR).
 
 ## 4. Reglas

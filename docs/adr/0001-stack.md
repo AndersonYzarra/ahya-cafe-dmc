@@ -1,7 +1,7 @@
 # ADR 0001 — Stack tecnológico de CaféDMC
 
 - **Estado:** Propuesto
-- **Fecha:** 2026-12-13
+- **Fecha:** 2026-11-16
 
 ## Contexto
 - El equipo sabe Python.

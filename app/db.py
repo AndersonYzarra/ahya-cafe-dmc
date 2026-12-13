@@ -17,7 +17,9 @@ def ruta_db() -> Path:
 
 def get_conexion() -> Iterator[sqlite3.Connection]:
     """Dependencia de FastAPI: abre una conexión por petición y la cierra al final."""
-    con = sqlite3.connect(ruta_db())
+    # FastAPI abre la conexión en un hilo y ejecuta el endpoint en otro (threadpool).
+    # Es seguro: cada conexión la usa una sola petición a la vez.
+    con = sqlite3.connect(ruta_db(), check_same_thread=False)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     try:

@@ -1,5 +1,9 @@
 """Contratos (Pydantic) de la API. Son la 'especificación' que lee el agente."""
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+EstadoPedido = Literal["pendiente", "pagado", "entregado", "anulado"]
 
 
 class Producto(BaseModel):
@@ -8,6 +12,16 @@ class Producto(BaseModel):
     categoria: str
     precio: float
     stock: int
+
+
+class MovimientoStock(BaseModel):
+    cantidad: int = Field(gt=0)
+
+
+class Cliente(BaseModel):
+    id: int
+    nombre: str
+    email: str
 
 
 class ItemPedido(BaseModel):
@@ -23,5 +37,9 @@ class PedidoNuevo(BaseModel):
 class Pedido(BaseModel):
     id: int
     cliente_id: int
-    estado: str
+    estado: EstadoPedido
     total: float
+
+
+class CambioEstado(BaseModel):
+    estado: EstadoPedido
