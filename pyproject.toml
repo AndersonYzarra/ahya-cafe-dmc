@@ -1,0 +1,23 @@
+[project]
+name = "cafe-dmc"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Anderson Yzarra",email = "anderson.yzarra@soltechsac.com"}
+]
+requires-python = ">=3.11,<4"
+dependencies = [
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "ruff (>=0.17.7,<0.18.0)"
+]
