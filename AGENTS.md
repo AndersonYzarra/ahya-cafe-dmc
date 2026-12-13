@@ -38,3 +38,8 @@ Gestionado con Poetry en modo no-paquete (`package-mode = false`), Python >=3.11
 - **Ítem:** producto del catálogo, con su cantidad, dentro de un pedido.
 - **Stock:** unidades disponibles de un producto del catálogo.
 - **Estado del pedido:** solo `pendiente`, `pagado`, `entregado` o `anulado`; ningún otro valor es válido.
+
+## 6. Herramientas MCP
+- cafe-archivos: lee archivos del proyecto (solo lectura, sin .env/.git/data).
+- Probar sin agente: `poetry run python scripts/probar_mcp.py mcp_servers/fs_server.py`
+- Regenerar configuración: `poetry run python scripts/configurar_mcp.py`
