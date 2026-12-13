@@ -130,3 +130,192 @@ Las referencias a líneas de código de los riesgos corresponden al código ante
   Todo llega por HTTP desde la API; la pantalla no abre la base.
 
     ![Pantalla Streamlit](capturas/sesion2-imagen7.png)
+
+## Sesión 3 · 2026-11-23
+
+- **`probar_mcp.py` con los bloqueos:** en la captura, `AGENTS.md` se lee (`¿Error?: False`),
+  y `.env` y `../secreto.txt` se rechazan (`¿Error?: True`) sin abrir el archivo. La tabla
+  incluye además `data/` y `.git/`, que se probaron igual.
+
+    ![probar_mcp.py con los bloqueos](capturas/sesion3-imagen1.png)
+
+  ```
+  $ poetry run python scripts/probar_mcp.py mcp_servers/fs_server.py leer_archivo ruta=.env
+  Herramientas: ['listar_archivos', 'leer_archivo', 'contar_lineas']
+  ¿Error?: True
+  Error executing tool leer_archivo: Acceso denegado: '.env' es una carpeta o archivo protegido
+  ```
+  | `ruta` | Resultado | Regla de `_ruta_segura` |
+  |---|---|---|
+  | `AGENTS.md` | se lee | dentro del proyecto |
+  | `.env` | "es una carpeta o archivo protegido" | `BLOQUEADOS` |
+  | `../secreto.txt` | "está fuera del proyecto" | `is_relative_to(RAIZ)` |
+  | `data/cafe.db` | "es una carpeta o archivo protegido" | `BLOQUEADOS` |
+  | `.git/config` | "es una carpeta o archivo protegido" | `BLOQUEADOS` |
+
+- **`/mcp` mostrando `cafe-archivos`:** el servidor aparece como `connected`, con 3 tools.
+  Lo arranca el Python del `.venv` y su configuración está en `.mcp.json`.
+
+    ![/mcp con cafe-archivos](capturas/sesion3-imagen2.png)
+
+- **El agente resume la ADR con la herramienta:** en una conversación nueva, Claude Code
+  muestra "Called cafe-archivos": lee `docs/adr/0003-catalogo-como-servicio.md` con
+  `leer_archivo` y la resume en 5 viñetas a partir de esa respuesta.
+
+    ![Agente resumiendo la ADR 0003](capturas/sesion3-imagen3.png)
+
+### Ejercicio: probar el servidor con el Inspector
+- **Node.js:** v24.16.0, así que se usa el Inspector oficial:
+  `poetry run mcp dev mcp_servers/fs_server.py`. Descarga `@modelcontextprotocol/inspector`
+  con `npx` y lo abre en `http://127.0.0.1:6274` (la URL trae un token de acceso).
+- **Error que tuve:** al conectar, el Inspector respondió `"uv" no se reconoce como un comando
+  interno o externo`. `mcp dev` configura el servidor para arrancar con `uv run --with mcp ...`,
+  pero este proyecto usa Poetry y `uv` no está instalado.
+  **Cómo lo resolví:** lancé el Inspector pasándole el Python del `.venv`, que ya tiene `mcp`:
+  `npx @modelcontextprotocol/inspector .venv\Scripts\python.exe mcp_servers\fs_server.py`.
+- **Transporte:** STDIO. El Inspector arranca `fs_server.py` como subproceso y le habla
+  JSON-RPC por stdin/stdout. Por eso el servidor no usa `print()`: sus logs van a stderr.
+
+- Captura: Inspector conectado, pestaña Tools con las 3 herramientas
+
+    ![Inspector: tools/list](capturas/sesion3-imagen4.png)
+
+- Captura: resultado de `leer_archivo` con `ruta = CLAUDE.md`. El texto aparece en Results
+  y el mismo valor en Structured Output (`{"result": ...}`)
+
+    ![Inspector: leer_archivo](capturas/sesion3-imagen5.png)
+
+- Captura: mensaje JSON-RPC `tools/call` (cliente → servidor). La petición lleva `name`,
+  `arguments` y un `_meta.progressToken` que agrega el Inspector. La respuesta repite el
+  mismo `id` (14) y trae `content`, `isError: false` y `structuredContent`
+
+    ![Inspector: mensajes JSON-RPC](capturas/sesion3-imagen6.png)
+
+### Secuencia JSON-RPC (la misma que hacen el Inspector y `probar_mcp.py`)
+Capturada enviando los mensajes a mano por stdio (`->` cliente, `<-` servidor):
+
+1. `-> initialize` (versión del protocolo `2025-06-18`, datos del cliente).
+   `<-` el servidor responde con su nombre (`cafe-archivos`), sus `instructions`
+   ("Lee archivos del proyecto CaféDMC (solo lectura).") y sus capacidades (`tools`,
+   `resources`, `prompts`).
+2. `-> notifications/initialized`: es una notificación, no lleva `id` ni tiene respuesta.
+3. `-> tools/list` (`id: 1`). `<-` las 3 herramientas, cada una con `inputSchema`
+   (generado de los type hints de Python) y `outputSchema`:
+
+   | Herramienta | `inputSchema` | Obligatorio | `outputSchema.result` |
+   |---|---|---|---|
+   | `listar_archivos` | `carpeta: string`, `default: "."` | ninguno | `array` de `string` |
+   | `leer_archivo` | `ruta: string` | `ruta` | `string` |
+   | `contar_lineas` | `ruta: string` | `ruta` | `integer` |
+
+4. `-> tools/call` (`id: 2`) con `{"name": "leer_archivo", "arguments": {"ruta": "CLAUDE.md"}}`.
+   `<-` `isError: false`, el texto en `content[0].text` y el mismo valor en
+   `structuredContent.result`.
+5. `-> tools/call` (`id: 3`) con `ruta: ".env"`. `<-` `isError: true` y el texto
+   "Acceso denegado: '.env' es una carpeta o archivo protegido". No es un error de
+   JSON-RPC: la llamada responde bien y el fallo de la herramienta llega dentro de `result`.
+
+`probar_mcp.py` imprime el resumen de esa secuencia (pasos 1 a 4):
+```
+INFO:fs_server:leer_archivo CLAUDE.md          <- log del servidor (stderr)
+Herramientas: ['listar_archivos', 'leer_archivo', 'contar_lineas']
+¿Error?: False
+@AGENTS.md
+...
+```
+
+Lo que aprendí:
+- Cada respuesta lleva el mismo `id` que su petición; así el cliente las empareja.
+- El `inputSchema` es lo que lee el agente para saber qué argumentos mandar: el `default`
+  de `carpeta` hace que sea opcional y `ruta` aparece en `required`.
+
+### Ejercicio: resource `adr://lista` frente a la tool `listar_archivos`
+Agregué en `fs_server.py` el resource `@mcp.resource("adr://lista", mime_type="text/plain")`.
+Devuelve los nombres de las ADR de `docs/adr`, uno por línea (pruebas en
+`tests/test_fs_server.py`).
+
+**Lo que pasa por el protocolo (JSON-RPC crudo por stdio):**
+- `resources/list` anuncia `uri: "adr://lista"`, `name: "lista_adr"`, `mimeType: "text/plain"`
+  y la descripción. No trae `inputSchema`: un resource no recibe argumentos.
+- `resources/read` con `{"uri": "adr://lista"}` devuelve `contents[0].text`:
+  `0001-stack.md\n0002-estilo-arquitectura.md\n0003-catalogo-como-servicio.md`.
+- `tools/call` de `listar_archivos` con `{"carpeta": "docs/adr"}` devuelve los mismos 3 nombres,
+  pero como `content` (un bloque por nombre), `structuredContent` e `isError`.
+
+**Cómo los usa el agente (Claude Code):**
+
+| | Tool `listar_archivos` | Resource `adr://lista` |
+|---|---|---|
+| Quién decide usarlo | El **modelo**: lo llama cuando cree que lo necesita | El **usuario**: lo menciona con `@cafe-archivos:adr://lista` en el prompt |
+| Cuándo llega el contenido | En medio de la respuesta, como una llamada más (`tools/call`) | Antes de que el modelo empiece: Claude Code hace `resources/read` y pega el texto en el prompt |
+| Argumentos | Sí (`carpeta`), validados por el `inputSchema` | No: la URI fija identifica el contenido |
+| Alcance | Cualquier carpeta permitida del proyecto | Solo la lista de ADR |
+| Costo para el agente | Un paso más de razonamiento y de tokens por cada llamada | Ninguna decisión; el contexto ya viene incluido |
+
+Claude Code también tiene herramientas genéricas (`ListMcpResourcesTool` y
+`ReadMcpResourceTool`) para que el modelo lea un resource por su cuenta. Pero tiene que
+conocer la URI y decidir buscarla, así que el uso natural del resource sigue siendo la `@`.
+
+Lo que comprobé: Claude Code no veía el resource (`No resources found`) hasta reconectar
+`cafe-archivos` en `/mcp`. Lanza el servidor al iniciar y no relee el código si cambia.
+
+**Cuándo conviene cada uno:**
+- **Resource:** contexto fijo y conocido que el usuario quiere darle al agente desde el
+  inicio, sin que tenga que buscarlo. Por ejemplo, la lista de ADR, el esquema SQL o el
+  glosario. Es de solo lectura, se identifica por una URI y no gasta pasos del agente.
+- **Tool:** cuando el agente tiene que decidir solo qué consultar, con parámetros que no
+  se conocen de antemano (otra carpeta, un patrón de búsqueda), o cuando la operación hace
+  algo además de leer. Es más flexible, pero cada llamada cuesta un paso y el modelo podría
+  no llamarla.
+
+### Ejercicio: anotaciones de herramientas y `guardar_nota`
+- Las 4 herramientas de lectura llevan `ToolAnnotations(read_only_hint=True)` y en
+  `tools/list` salen con `"readOnlyHint": true`.
+- `guardar_nota(nombre, texto)` escribe solo en `docs/notas/<nombre>.md`:
+  - El nombre se valida con `re.fullmatch(r"[a-z0-9-]{1,40}")`: sin puntos ni barras no
+    puede salir de la carpeta. `_ruta_segura` es una segunda barrera.
+  - El texto tiene como máximo 5 000 caracteres.
+  - Abre el archivo en modo `"x"`, así que nunca sobrescribe.
+  - Anotaciones: `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`
+    (repetirla falla porque la nota ya existe) y `openWorldHint: false`.
+- Pruebas en `tests/test_fs_server.py`: anotaciones, nombres inválidos (`../x`, `a\b`,
+  `nota.md`, `.env`, `nota\n`...), límite 5 000 / 5 001, texto vacío y no sobrescribir.
+
+**Lo que observé (2026-11-23):** pedí "busca 'saga' en el proyecto y guarda una nota
+prueba-saga con lo que encontraste". Claude Code llamó a `buscar_texto("saga")`
+(3 coincidencias en las ADR 0002 y 0003) y después a `guardar_nota("prueba-saga", ...)`,
+que creó `docs/notas/prueba-saga.md`. **No me pidió confirmación en ninguna de las dos.**
+
+**Por qué:** la sesión estaba en *auto mode*, y en ese modo Claude Code aprueba solo las
+acciones que juzga seguras. Ninguna regla de `.claude/settings*.json` aprobaba estas
+herramientas de antemano. Guardar una nota nueva dentro del proyecto, sin borrar nada, es
+justo lo que describen las anotaciones (escritura no destructiva y local), así que no la
+frenó.
+
+Lo que aprendí:
+- Las anotaciones son **pistas** para el cliente, no permisos ni seguridad. Un servidor
+  podría declarar `readOnlyHint: true` y aun así escribir. La protección real está en el
+  código del servidor: el regex, `_ruta_segura`, el modo `"x"` y el límite de tamaño.
+- Que el agente pida o no confirmación lo decide el **cliente** (modo de permisos y reglas
+  `allow`/`ask`/`deny`), no el servidor.
+- Para obligar a confirmar cada nota aunque haya auto mode, hay que agregar una regla `ask`
+  en la configuración del cliente: `"permissions": {"ask": ["mcp__cafe-archivos__guardar_nota"]}`.
+
+**Forzar la confirmación con una regla `ask`.** Agregué en `.claude/settings.local.json`
+(local, ignorado por git) la regla `"permissions": {"ask": ["mcp__cafe-archivos__guardar_nota"]}`
+y pedí "guarda una nota prueba-ask". **Esta vez Claude Code sí pidió confirmación**, aunque
+la sesión seguía en auto mode.
+
+- Captura: diálogo de permiso de `guardar_nota`. Muestra los argumentos (`nombre`, `texto`),
+  la descripción de la herramienta, el aviso "Rule mcp__cafe-archivos__guardar_nota from
+  project local settings overrides auto mode" y tres opciones: **Yes**, **Yes, and don't ask
+  again for cafe-archivos - Guardar Nota commands** y **No**
+
+    ![Confirmación de guardar_nota](capturas/sesion3-imagen7.png)
+
+Respondí **Yes** y se creó `docs/notas/prueba-ask.md`.
+
+- La regla `ask` del cliente pesa más que el auto mode, y el diálogo lo dice explícitamente.
+- La segunda opción ("don't ask again") convertiría la regla en un `allow` y volvería a
+  escribir sin preguntar. Para una herramienta que escribe conviene elegir **Yes**: así cada
+  nota queda revisada.

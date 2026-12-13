@@ -40,6 +40,7 @@ Gestionado con Poetry en modo no-paquete (`package-mode = false`), Python >=3.11
 - **Estado del pedido:** solo `pendiente`, `pagado`, `entregado` o `anulado`; ningún otro valor es válido.
 
 ## 6. Herramientas MCP
-- cafe-archivos: lee archivos del proyecto (solo lectura, sin .env/.git/data).
+- cafe-archivos: lee archivos del proyecto (sin .env/.git/data). Su única escritura es
+  `guardar_nota`, que solo crea notas nuevas en `docs/notas/`.
 - Probar sin agente: `poetry run python scripts/probar_mcp.py mcp_servers/fs_server.py`
 - Regenerar configuración: `poetry run python scripts/configurar_mcp.py`
