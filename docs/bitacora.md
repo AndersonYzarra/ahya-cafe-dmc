@@ -435,3 +435,13 @@ Tarea: agrega el endpoint GET /productos/{producto_id}/disponible?cantidad=N que
   La regla `ask` de la sesión 3 solo afecta a `guardar_nota`, que no se usó.
 - **¿Cuántos intentos necesitó para que pasen las pruebas?** **Uno.** La primera ejecución dio
   `78 passed in 3.95s` (73 anteriores + 5 nuevas) y `All checks passed!`. Toda la tarea tomó 40 s.
+
+### Prueba de máquina limpia
+
+Se instaló el proyecto desde cero siguiendo solo los comandos de AGENTS.md:
+`poetry install`, `poetry run python scripts/crear_db.py` y `poetry run pytest -q`.
+
+- Captura: fin de `poetry install`, base creada con datos de prueba (categorias 3, productos 8,
+  clientes 3, pedidos 4, detalle_pedido 6 filas) y `78 passed in 5.29s`.
+
+    ![Prueba de máquina limpia](capturas/sesion5-imagen6.png)
