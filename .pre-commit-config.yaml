@@ -1,0 +1,15 @@
+# Hooks de pre-commit para CaféDMC.
+# Instalar una vez:     poetry run pre-commit install
+# Revisar todo a mano:  poetry run pre-commit run --all-files
+#
+# Hook local: usa el ruff instalado por Poetry (versión fijada en poetry.lock),
+# así el hook y `poetry run ruff check .` siempre usan la misma versión.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: poetry run ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true

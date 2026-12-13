@@ -8,6 +8,7 @@ Gestionado con Poetry en modo no-paquete (`package-mode = false`), Python >=3.11
 - Instalar dependencias: `poetry install`
 - Pruebas: `poetry run pytest -q`
 - Estilo: `poetry run ruff check .`
+- Hooks: `poetry run pre-commit install` (una vez); todo el repo: `poetry run pre-commit run --all-files`
 
 Aún no hay comandos para levantar la API ni Streamlit; no los inventes.
 Agrégalos aquí cuando existan.
@@ -28,3 +29,11 @@ Agrégalos aquí cuando existan.
 - No leas, abras ni muestres `.env` ni nada dentro de `data/`.
 - Antes de dar una tarea por terminada: `poetry run pytest -q` y `poetry run ruff check .`
   deben pasar sin errores.
+- Todo commit pasa por pre-commit (ruff). Nunca uses `--no-verify`; si falla, corrige y reintenta.
+
+## 5. Glosario
+- **Cliente:** persona que hace pedidos en la cafetería.
+- **Pedido:** solicitud de un cliente con uno o más ítems; siempre tiene un estado.
+- **Ítem:** producto del catálogo, con su cantidad, dentro de un pedido.
+- **Stock:** unidades disponibles de un producto del catálogo.
+- **Estado del pedido:** solo `pendiente`, `pagado`, `entregado` o `anulado`; ningún otro valor es válido.
